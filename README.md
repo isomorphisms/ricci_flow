@@ -105,6 +105,10 @@ mesh.save_ply('output.ply')
 mesh.save_ply('output.ply', vertex_colours=colours)
 ```
 
+PLY export preserves the input vertex order of each triangle. A polygon is
+exported as a fan whose triangles follow the polygon's winding. The export
+preserves the source winding even where input faces are oriented inconsistently.
+
 ### Visualisation
 
 ```python
