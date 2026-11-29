@@ -52,6 +52,7 @@ class TriangleMesh:
     Attributes:
         vertices: (N, 3) vertex coordinates.
         faces: list of frozensets, each a triangle {i, j, k}.
+        oriented_faces: tuple of triangle index tuples in input winding order.
         edges: list of frozensets, each an edge {i, j}.
         boundary_edges: edges on the mesh boundary.
         boundary_vertices: sorted list of boundary vertex indices.
@@ -71,10 +72,15 @@ class TriangleMesh:
         """
         self.vertices = np.asarray(vertices, dtype=np.float64)
 
-        # Triangulate and store as frozensets
-        self.faces = []
-        for poly in faces:
-            self.faces.extend([frozenset(f) for f in _triangulate(poly)])
+        triangles = []
+        for face_index, poly in enumerate(faces):
+            if len(poly) < 3 or len(poly) != len(set(poly)):
+                raise ValueError(
+                    f"Face {face_index} requires at least three vertices with no repeated indices"
+                )
+            triangles.extend(tuple(triangle) for triangle in _triangulate(poly))
+        self.oriented_faces = tuple(triangles)
+        self.faces = [frozenset(triangle) for triangle in self.oriented_faces]
 
         # Build edges, lengths, and detect boundary
         edge_list = []
@@ -140,7 +146,6 @@ class TriangleMesh:
             path: output file path.
             vertex_colours: optional (N, 3) or (N, 4) uint8 array of RGB(A) colours.
         """
-        nf = len(list(self.faces[0]))
         if vertex_colours is None:
             el1 = PlyElement.describe(
                 np.array([(v[0], v[1], v[2]) for v in self.vertices],
@@ -154,14 +159,13 @@ class TriangleMesh:
                                 ('red', 'u1'), ('green', 'u1'), ('blue', 'u1')]),
                 'vertex')
         face_arr = np.array(
-            [(list(f), 0) for f in self.faces],
-            dtype=[('vertex_indices', 'i4', (nf,)), ('red', 'u1')])
+            [(triangle, 0) for triangle in self.oriented_faces],
+            dtype=[('vertex_indices', 'i4', (3,)), ('red', 'u1')])
         el2 = PlyElement.describe(face_arr, 'face')
         PlyData([el1, el2], text=True).write(path)
 
     def with_vertices(self, new_vertices):
         """Return a new mesh with the same connectivity but different vertex positions."""
-        face_tuples = [tuple(sorted(f)) for f in self.faces]
         m = TriangleMesh.__new__(TriangleMesh)
         m.__dict__.update(self.__dict__)
         m.vertices = np.asarray(new_vertices, dtype=np.float64)

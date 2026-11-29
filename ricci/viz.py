@@ -6,6 +6,12 @@ import matplotlib.pyplot as plt
 import mpl_toolkits.mplot3d as a3
 
 
+def _plot_faces(mesh):
+    if hasattr(mesh, 'oriented_faces'):
+        return mesh.oriented_faces
+    return [sorted(face) for face in mesh.faces]
+
+
 def plot_mesh(vertices, faces=None, *, path=None, show=False, title=None,
               cmap='cividis', figsize=(8, 6)):
     """Plot a 3D triangle mesh.
@@ -23,7 +29,7 @@ def plot_mesh(vertices, faces=None, *, path=None, show=False, title=None,
     if hasattr(vertices, 'vertices') and hasattr(vertices, 'faces'):
         mesh = vertices
         verts = mesh.vertices
-        face_list = [sorted(f) for f in mesh.faces]
+        face_list = _plot_faces(mesh)
     else:
         verts = np.asarray(vertices)
         face_list = [list(f) for f in faces]
@@ -72,7 +78,7 @@ def plot_curvature(mesh, curvature=None, *, vmin=None, vmax=None,
     from .metric import DiscreteMetric
 
     verts = mesh.vertices
-    face_list = [sorted(f) for f in mesh.faces]
+    face_list = _plot_faces(mesh)
 
     if curvature is None:
         g = DiscreteMetric(mesh, mesh.edge_lengths)
